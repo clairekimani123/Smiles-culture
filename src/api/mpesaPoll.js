@@ -1,30 +1,25 @@
 // src/api/mpesaPoll.js
 import { api } from './index';
 
+const FINAL = new Set(['success', 'failed', 'timeout']);
+
 export async function pollPaymentStatus(checkoutId, {
-  intervalMs = 3000,
-  timeoutMs = 90000,
+  intervalMs = 2000,
+  timeoutMs = 120000,
 } = {}) {
   const start = Date.now();
 
   while (Date.now() - start < timeoutMs) {
     try {
       const s = await api.getMpesaStatus(checkoutId);
-
-      // If status resolves, return it immediately
-      if (s.status === 'success' || s.status === 'failed' || s.status === 'timeout') {
-        return s;
-      }
-      
-      // If still 'initiated', loop will wait and try again
+      if (FINAL.has(s.status)) return s;
     } catch (err) {
-      // axios error handling
       if (err?.response?.status === 404) return { status: 'unknown' };
       console.warn('Poll error:', err?.message || err);
     }
-
     await new Promise((r) => setTimeout(r, intervalMs));
   }
 
-  return { status: 'timeout', result_desc: 'No confirmation from MPesa' };
+  // We stopped WAITING. M-Pesa did not say "no". Don't claim the payment failed.
+  return { status: 'waiting', result_desc: "We haven't received M-Pesa's confirmation yet." };
 }
