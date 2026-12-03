@@ -27,6 +27,7 @@ export default function Navbar() {
         {/* Nav Links */}
         <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-8 mt-2 sm:mt-0">
           <Link to="/products" className="hover:text-purple-200 text-base sm:text-lg font-semibold">Products</Link>
+          <Link to="/my-orders" className="hover:text-gray-200 transition">My Orders</Link>
           <Link to="/products?cat=women" className="hover:text-purple-200 text-base sm:text-lg font-semibold">Women</Link>
           <Link to="/products?cat=men" className="hover:text-purple-200 text-base sm:text-lg font-semibold">Men</Link>
           <Link to="/products?cat=unisex" className="hover:text-purple-200 text-base sm:text-lg font-semibold">Unisex</Link>

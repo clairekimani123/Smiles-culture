@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 
 export default function CartPage() {
   const { cartItems, removeFromCart, updateQuantity } = useCart();
-  const total = cartItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const total = cartItems.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
 
   // Empty cart state
   if (cartItems.length === 0) {
