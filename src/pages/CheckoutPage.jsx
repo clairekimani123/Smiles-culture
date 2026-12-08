@@ -186,7 +186,7 @@ export default function CheckoutPage() {
                 onClick={() => watchPayment(createdOrder.token, checkoutId)}
                 className="px-4 py-2 bg-[#A656A6] text-white rounded-lg text-sm font-semibold hover:bg-[#823C82] transition"
               >
-                Check again
+                Try again
               </button>
               <button
                 type="button"
