@@ -7,8 +7,13 @@ import toast from 'react-hot-toast';
 
 const DEFAULT_DEPOSIT_PCT = 50; // mirrors Order.deposit_percentage's default
 
+const INPUT =
+  'w-full border-2 border-purple-200 focus:border-[#A656A6] outline-none rounded-xl p-3 mb-4';
+
 const kes = (v) =>
   v == null || v === '' ? '—' : Number(v).toLocaleString('en-KE', { maximumFractionDigits: 0 });
+
+const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 // The ORDER decides what is being paid, never the URL
 function paymentFor(order) {
@@ -36,6 +41,9 @@ export default function PayOrderPage() {
   const navigate = useNavigate();
 
   const [phone, setPhone] = useState(searchParams.get('phone') || '');
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [area, setArea] = useState('');
   const [order, setOrder] = useState(null);
   const [orderLoaded, setOrderLoaded] = useState(false);
 
@@ -49,8 +57,11 @@ export default function PayOrderPage() {
     api.getOrder(id)
       .then((o) => {
         setOrder(o);
-        // Pre-fill the number we already have (the placeholder doesn't count)
-        setPhone((p) => p || (o.phone !== 'PENDING' ? o.phone : ''));
+        // Pre-fill what we already have (the placeholder phone doesn't count)
+        setPhone((p) => p || (o.phone && o.phone !== 'PENDING' ? o.phone : ''));
+        setEmail((v) => v || o.email || '');
+        setName((v) => v || o.name || '');
+        setArea((v) => v || o.area || '');
       })
       .catch(console.error)
       .finally(() => setOrderLoaded(true));
@@ -88,12 +99,25 @@ export default function PayOrderPage() {
       setError('Enter a valid Safaricom number, e.g. 0712 345 678');
       return;
     }
+    if (!isEmail(email.trim())) {
+      setError('Enter a valid email address so we can send you updates.');
+      return;
+    }
+    if (!area.trim()) {
+      setError('Enter where we should deliver your order.');
+      return;
+    }
 
     setLoading(true);
     setError('');
     try {
       // No "purpose" is sent: the server works out what this order owes
-      const stk = await api.initiateMpesa(id, { phone: msisdn });
+      const stk = await api.initiateMpesa(id, {
+        phone: msisdn,
+        email: email.trim(),
+        name: name.trim(),
+        area: area.trim(),
+      });
       setCheckoutId(stk.checkout_request_id);
       setLoading(false);
       await watchPayment(stk.checkout_request_id);
@@ -131,6 +155,8 @@ export default function PayOrderPage() {
     );
   }
 
+  const busy = loading || waiting || stillWaiting;
+
   return (
     <div className="container mx-auto px-4 py-16 max-w-md text-center">
       <h2 className="text-2xl font-bold text-[#A656A6] mb-2">{payment.title}</h2>
@@ -138,29 +164,66 @@ export default function PayOrderPage() {
         Order #{order.id} · Amount due: <strong>KES {kes(payment.amount)}</strong>
       </p>
 
-      <form onSubmit={handlePay} className="bg-white shadow-lg rounded-2xl p-8 border border-purple-200">
+      <form onSubmit={handlePay} className="bg-white shadow-lg rounded-2xl p-8 border border-purple-200 text-left">
+        <label className="block text-sm font-medium text-gray-700 mb-1">Full name</label>
+        <input
+          type="text"
+          autoComplete="name"
+          placeholder="Your name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          disabled={busy}
+          className={INPUT}
+        />
+
+        <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+        <input
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={busy}
+          className={INPUT}
+        />
+
+        <label className="block text-sm font-medium text-gray-700 mb-1">Delivery location</label>
+        <input
+          type="text"
+          autoComplete="street-address"
+          placeholder="Where should we deliver? e.g. Nyeri town"
+          required
+          value={area}
+          onChange={(e) => setArea(e.target.value)}
+          disabled={busy}
+          className={INPUT}
+        />
+
+        <label className="block text-sm font-medium text-gray-700 mb-1">M-Pesa number</label>
         <input
           type="tel"
           inputMode="numeric"
           autoComplete="tel"
-          placeholder="M-Pesa number, e.g. 0712 345 678"
+          placeholder="e.g. 0712 345 678"
           required
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          className="w-full border-2 border-purple-200 focus:border-[#A656A6] outline-none rounded-xl p-3 mb-4 text-center"
+          disabled={busy}
+          className={INPUT}
         />
 
-        {error && <p className="text-red-500 mb-4 text-sm">{error}</p>}
+        {error && <p className="text-red-500 mb-4 text-sm text-center">{error}</p>}
 
         {waiting && (
-          <div className="bg-purple-50 p-4 rounded-xl mb-4 animate-pulse border border-purple-200">
+          <div className="bg-purple-50 p-4 rounded-xl mb-4 animate-pulse border border-purple-200 text-center">
             <p className="font-bold text-[#A656A6]">📱 Check your phone!</p>
             <p className="text-sm text-gray-700 mt-1">Enter your M-Pesa PIN to complete payment.</p>
           </div>
         )}
 
         {stillWaiting && (
-          <div className="bg-yellow-50 p-4 rounded-xl mb-4 border border-yellow-200">
+          <div className="bg-yellow-50 p-4 rounded-xl mb-4 border border-yellow-200 text-center">
             <p className="font-bold text-yellow-800">Still confirming your payment…</p>
             <p className="text-sm text-gray-700 mt-1">
               If you've already entered your PIN, please don't pay again. This will update shortly.
@@ -186,7 +249,7 @@ export default function PayOrderPage() {
 
         <button
           type="submit"
-          disabled={loading || waiting || stillWaiting}
+          disabled={busy}
           className="w-full py-3 bg-[#A656A6] text-white rounded-xl font-semibold hover:bg-[#823C82] transition disabled:bg-purple-300"
         >
           {loading ? 'Processing...' : waiting ? 'Waiting for M-Pesa...' : `Pay KES ${kes(payment.amount)}`}
