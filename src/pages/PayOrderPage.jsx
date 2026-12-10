@@ -94,7 +94,6 @@ export default function PayOrderPage() {
 
   const handlePay = async (e) => {
     e.preventDefault();
-
     const msisdn = normalizeKenyanPhone(phone);
     if (!msisdn) {
       setError('Enter a valid Safaricom number, e.g. 0712 345 678');
